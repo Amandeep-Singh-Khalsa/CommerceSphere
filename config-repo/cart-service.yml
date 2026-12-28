@@ -1,0 +1,9 @@
+server:
+  port: 8083
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/cart_db
+    username: ecommerce
+    password: ecommerce
+    driver-class-name: org.postgresql.Driver

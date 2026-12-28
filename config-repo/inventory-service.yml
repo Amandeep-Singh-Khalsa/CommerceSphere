@@ -1,0 +1,22 @@
+server:
+  port: 8085
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/inventory_db
+    username: ecommerce
+    password: ecommerce
+    driver-class-name: org.postgresql.Driver
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+  cache:
+    type: redis
+
+app:
+  seed:
+    enabled: true
+  cache:
+    # Stock is evicted on every mutation; short TTL bounds any drift.
+    ttl-minutes: 5

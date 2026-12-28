@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" role="img" aria-labelledby="title desc">
+  <title id="title">iPhone 15 product image</title>
+  <desc id="desc">Stylized blue smartphone with dual cameras.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0" stop-color="#eef6ff"/>
+      <stop offset="1" stop-color="#c7d9f2"/>
+    </linearGradient>
+    <linearGradient id="phone" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0" stop-color="#9fc6ef"/>
+      <stop offset="1" stop-color="#4c7fb2"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="900" fill="url(#bg)"/>
+  <rect x="400" y="100" width="400" height="700" rx="72" fill="#1c2733" opacity=".16"/>
+  <rect x="430" y="76" width="340" height="700" rx="64" fill="url(#phone)" stroke="#f8fbff" stroke-width="18"/>
+  <rect x="468" y="118" width="142" height="142" rx="36" fill="#d9ecff" opacity=".78"/>
+  <circle cx="512" cy="162" r="30" fill="#233447"/>
+  <circle cx="568" cy="214" r="30" fill="#233447"/>
+  <circle cx="570" cy="162" r="13" fill="#233447"/>
+  <rect x="520" y="690" width="160" height="12" rx="6" fill="#f8fbff" opacity=".8"/>
+</svg>

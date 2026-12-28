@@ -1,0 +1,15 @@
+server:
+  port: 8081
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/user_db
+    username: ecommerce
+    password: ecommerce
+    driver-class-name: org.postgresql.Driver
+
+app:
+  seed:
+    enabled: true
+    admin-email: admin@ecommerce.local
+    admin-password: Admin@12345

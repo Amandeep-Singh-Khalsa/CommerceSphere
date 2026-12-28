@@ -1,0 +1,76 @@
+openapi: 3.0.3
+info:
+  title: search-service API
+  version: 0.0.1-SNAPSHOT
+  description: |
+    Full-text / faceted product search backed by Elasticsearch (public read
+    model, CQRS-style). Backfills from product-service on startup and stays
+    in sync via Kafka `product-events`. Search is only current when both the
+    `kafka` and `search` compose profiles are running.
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+
+servers:
+  - url: http://localhost:8080
+    description: via API Gateway (recommended)
+  - url: http://localhost:8087
+    description: search-service direct (dev only)
+
+tags:
+  - name: Search
+    description: Full-text and faceted product search (public).
+
+paths:
+  /api/search/products:
+    get:
+      tags: [Search]
+      summary: Search products with optional filters (public)
+      description: |
+        Full-text and fuzzy match on `q`; additional filters on category,
+        brand, and price range.
+      parameters:
+        - name: q
+          in: query
+          required: false
+          description: Free-text query (fuzzy matched)
+          schema: { type: string }
+          example: macbook
+        - name: category
+          in: query
+          required: false
+          schema: { type: string }
+        - name: brand
+          in: query
+          required: false
+          schema: { type: string }
+        - name: minPrice
+          in: query
+          required: false
+          schema: { type: number, format: double }
+        - name: maxPrice
+          in: query
+          required: false
+          schema: { type: number, format: double }
+      responses:
+        '200':
+          description: Search results
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ProductSearchResult'
+
+components:
+  schemas:
+    ProductSearchResult:
+      type: object
+      description: Search hit (subset of product fields — stock is not indexed).
+      properties:
+        id:          { type: integer, format: int64 }
+        name:        { type: string }
+        description: { type: string, nullable: true }
+        category:    { type: string }
+        brand:       { type: string }
+        price:       { type: number, format: double }

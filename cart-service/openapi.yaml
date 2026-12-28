@@ -1,0 +1,247 @@
+openapi: 3.0.3
+info:
+  title: cart-service API
+  version: 0.0.1-SNAPSHOT
+  description: |
+    Per-user shopping cart. Customer-facing endpoints identify the user from
+    the gateway-injected `X-User-Id` header. `/internal/**` endpoints are
+    service-to-service (called by order-service on checkout) and are NOT
+    routed by the API Gateway.
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+
+servers:
+  - url: http://localhost:8080
+    description: via API Gateway (customer-facing `/api/cart/**`)
+  - url: http://localhost:8083
+    description: cart-service direct (dev / internal-only endpoints)
+
+tags:
+  - name: Cart
+    description: Per-user shopping cart. Identity from the gateway `X-User-Id` header.
+  - name: Cart (internal)
+    description: Service-to-service cart access. NOT routed by the gateway.
+
+security:
+  - bearerAuth: []
+
+paths:
+  /api/cart:
+    get:
+      tags: [Cart]
+      summary: Get the current user's cart
+      parameters:
+        - $ref: '#/components/parameters/XUserId'
+      responses:
+        '200':
+          description: The cart
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+    delete:
+      tags: [Cart]
+      summary: Empty the cart
+      parameters:
+        - $ref: '#/components/parameters/XUserId'
+      responses:
+        '204':
+          description: Cart cleared
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/cart/items:
+    post:
+      tags: [Cart]
+      summary: Add a product to the cart (increments quantity if already present)
+      parameters:
+        - $ref: '#/components/parameters/XUserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddToCartRequest'
+      responses:
+        '200':
+          description: Updated cart
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Product not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/cart/items/{productId}:
+    put:
+      tags: [Cart]
+      summary: "Set the quantity of a cart item. `quantity: 0` removes it."
+      parameters:
+        - $ref: '#/components/parameters/XUserId'
+        - name: productId
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateCartItemRequest'
+      responses:
+        '200':
+          description: Updated cart
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+    delete:
+      tags: [Cart]
+      summary: Remove a product from the cart
+      parameters:
+        - $ref: '#/components/parameters/XUserId'
+        - name: productId
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        '200':
+          description: Updated cart
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /internal/cart/{userId}:
+    get:
+      tags: [Cart (internal)]
+      summary: Get a user's cart lines (service-to-service — order-service on checkout)
+      security: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        '200':
+          description: Cart lines
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CartLine'
+
+    delete:
+      tags: [Cart (internal)]
+      summary: Clear a user's cart after a successful checkout (service-to-service)
+      security: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        '204':
+          description: Cleared
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    XUserId:
+      name: X-User-Id
+      in: header
+      required: true
+      description: Injected by the gateway from the verified JWT. Do not send this yourself.
+      schema: { type: integer, format: int64 }
+
+  responses:
+    Unauthorized:
+      description: Missing / invalid / expired JWT
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ValidationError:
+      description: Request body failed validation
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+  schemas:
+    ErrorResponse:
+      type: object
+      properties:
+        timestamp: { type: string, format: date-time }
+        status:    { type: integer }
+        error:     { type: string }
+        message:   { type: string }
+        path:      { type: string }
+        fieldErrors:
+          type: object
+          nullable: true
+          additionalProperties: { type: string }
+
+    AddToCartRequest:
+      type: object
+      required: [productId, quantity]
+      properties:
+        productId: { type: integer, format: int64, example: 1 }
+        quantity:  { type: integer, minimum: 1, example: 2 }
+
+    UpdateCartItemRequest:
+      type: object
+      required: [quantity]
+      properties:
+        quantity: { type: integer, minimum: 0, example: 3, description: 0 removes the item. }
+
+    CartItemResponse:
+      type: object
+      properties:
+        productId:      { type: integer, format: int64 }
+        name:           { type: string }
+        unitPrice:      { type: number, format: double }
+        quantity:       { type: integer }
+        lineTotal:      { type: number, format: double }
+        availableStock: { type: integer }
+
+    CartResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/CartItemResponse' }
+        totalItems: { type: integer, example: 3 }
+        subtotal:   { type: number, format: double, example: 4998.00 }
+
+    CartLine:
+      type: object
+      description: Minimal cart line returned to order-service on checkout (internal wire format).
+      properties:
+        productId: { type: integer, format: int64 }
+        quantity:  { type: integer }

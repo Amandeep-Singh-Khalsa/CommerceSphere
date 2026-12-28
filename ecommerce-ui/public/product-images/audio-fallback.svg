@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" role="img" aria-labelledby="title desc">
+  <title id="title">Audio product image</title>
+  <desc id="desc">Stylized headphones product fallback.</desc>
+  <rect width="1200" height="900" fill="#f5f0ea"/>
+  <path d="M350 432c0-165 99-278 250-278s250 113 250 278" fill="none" stroke="#2a2d33" stroke-width="56" stroke-linecap="round"/>
+  <rect x="260" y="405" width="160" height="260" rx="64" fill="#2a2d33"/>
+  <rect x="780" y="405" width="160" height="260" rx="64" fill="#2a2d33"/>
+</svg>

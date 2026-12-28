@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" role="img" aria-labelledby="title desc">
+  <title id="title">Galaxy S24 product image</title>
+  <desc id="desc">Stylized graphite smartphone with triple cameras.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0" stop-color="#f3f7f4"/>
+      <stop offset="1" stop-color="#d6e4db"/>
+    </linearGradient>
+    <linearGradient id="body" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0" stop-color="#394247"/>
+      <stop offset="1" stop-color="#15191d"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="900" fill="url(#bg)"/>
+  <rect x="420" y="95" width="360" height="710" rx="58" fill="#0d1014" opacity=".16"/>
+  <rect x="445" y="70" width="310" height="710" rx="52" fill="url(#body)" stroke="#f7faf8" stroke-width="16"/>
+  <circle cx="690" cy="158" r="34" fill="#0f1418" stroke="#b9c5c0" stroke-width="8"/>
+  <circle cx="690" cy="246" r="34" fill="#0f1418" stroke="#b9c5c0" stroke-width="8"/>
+  <circle cx="690" cy="334" r="34" fill="#0f1418" stroke="#b9c5c0" stroke-width="8"/>
+  <rect x="520" y="688" width="160" height="10" rx="5" fill="#dce5e1"/>
+</svg>

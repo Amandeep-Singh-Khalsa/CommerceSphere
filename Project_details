@@ -1,0 +1,11 @@
+---
+E-Commerce Microservices Platform — Java 21, Spring Boot 3, Spring Cloud, Kafka, Redis, PostgreSQL, Elasticsearch, Docker
+
+- Architected and built a distributed e-commerce backend with 8 Spring Boot microservices (user, product, cart, order, inventory, notification, search, gateway) coordinated via Netflix Eureka service discovery and Spring Cloud Config Server for centralized configuration.
+- Designed a single-point JWT trust boundary at the API Gateway that validates tokens, strips spoofed identity headers, and injects trusted X-User-* headers downstream — eliminating per-service auth duplication.
+- Implemented synchronous inter-service calls with OpenFeign hardened by Resilience4j circuit breakers, retries, and fallback factories (silent degradation on reads, fail-fast on checkout writes).
+- Built event-driven CQRS flows over Apache Kafka — product mutations publish to product-events to keep an Elasticsearch read model in sync; order events fan out to a notification consumer.
+- Delivered a transactional checkout pipeline that snapshots price/name into order items, decrements inventory via Feign, and clears the cart atomically within a single JPA transaction.
+- Added Redis cache-aside for the product catalog, and full observability with Prometheus, Grafana, and Zipkin distributed tracing; entire fleet is one-command bootable via Docker Compose profiles.
+
+---

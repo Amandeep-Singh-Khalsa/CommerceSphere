@@ -1,0 +1,233 @@
+openapi: 3.0.3
+info:
+  title: inventory-service API
+  version: 0.0.1-SNAPSHOT
+  description: |
+    Stock levels for products. Customer-facing reads are authenticated;
+    writes are ADMIN only. `/internal/**` endpoints are service-to-service
+    (init on product create, decrement on checkout, increment on cancel) and
+    are NOT routed by the API Gateway.
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+
+servers:
+  - url: http://localhost:8080
+    description: via API Gateway (customer-facing `/api/inventory/**`)
+  - url: http://localhost:8085
+    description: inventory-service direct (dev / internal-only endpoints)
+
+tags:
+  - name: Inventory
+    description: Stock levels. Reads authenticated; writes ADMIN only.
+  - name: Inventory (internal)
+    description: Service-to-service stock operations. NOT routed by the gateway.
+
+security:
+  - bearerAuth: []
+
+paths:
+  /api/inventory/{productId}:
+    get:
+      tags: [Inventory]
+      summary: Get current stock for a product
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        '200':
+          description: Stock quantity
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    put:
+      tags: [Inventory]
+      summary: Set the absolute stock quantity for a product (ADMIN only)
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateStockRequest'
+      responses:
+        '200':
+          description: Updated stock
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /internal/inventory/init:
+    post:
+      tags: [Inventory (internal)]
+      summary: Initialise stock for a new product (called by product-service)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InitStockRequest'
+      responses:
+        '201':
+          description: Stock initialised
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+
+  /internal/inventory/{productId}/decrement:
+    post:
+      tags: [Inventory (internal)]
+      summary: Reserve stock (checkout). Returns 409 on insufficient stock.
+      security: []
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockChangeRequest'
+      responses:
+        '200':
+          description: Stock decremented
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Insufficient stock
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /internal/inventory/{productId}/increment:
+    post:
+      tags: [Inventory (internal)]
+      summary: Restock (cancellation / saga compensation)
+      security: []
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockChangeRequest'
+      responses:
+        '200':
+          description: Stock incremented
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  responses:
+    Unauthorized:
+      description: Missing / invalid / expired JWT
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Forbidden:
+      description: Caller lacks the required role (typically ADMIN)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ValidationError:
+      description: Request body failed validation
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+  schemas:
+    ErrorResponse:
+      type: object
+      properties:
+        timestamp: { type: string, format: date-time }
+        status:    { type: integer }
+        error:     { type: string }
+        message:   { type: string }
+        path:      { type: string }
+        fieldErrors:
+          type: object
+          nullable: true
+          additionalProperties: { type: string }
+
+    InitStockRequest:
+      type: object
+      required: [productId, quantity]
+      properties:
+        productId: { type: integer, format: int64 }
+        quantity:  { type: integer, minimum: 0 }
+
+    UpdateStockRequest:
+      type: object
+      required: [quantity]
+      properties:
+        quantity: { type: integer, minimum: 0 }
+
+    StockChangeRequest:
+      type: object
+      required: [amount]
+      properties:
+        amount: { type: integer, minimum: 1, example: 2 }
+
+    StockResponse:
+      type: object
+      properties:
+        productId: { type: integer, format: int64 }
+        quantity:  { type: integer, example: 23 }
+        inStock:   { type: boolean }

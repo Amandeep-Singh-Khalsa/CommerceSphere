@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" role="img" aria-labelledby="title desc">
+  <title id="title">Laptop product image</title>
+  <desc id="desc">Stylized laptop product fallback.</desc>
+  <rect width="1200" height="900" fill="#f0f3f7"/>
+  <rect x="250" y="175" width="700" height="430" rx="34" fill="#36404a"/>
+  <rect x="300" y="225" width="600" height="320" rx="12" fill="#8ab4d6"/>
+  <path d="M180 625h840l64 84H116z" fill="#b8c2ce"/>
+</svg>

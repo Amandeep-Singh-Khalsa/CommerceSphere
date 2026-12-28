@@ -1,0 +1,612 @@
+openapi: 3.0.3
+info:
+  title: api-gateway API
+  version: 0.0.1-SNAPSHOT
+  description: |
+    Spring Cloud Gateway — the single public entry point for the platform.
+    All external `/api/**` traffic enters here on port 8080. The gateway
+    itself has no business endpoints; it:
+
+      1. Strips any client-supplied `X-User-Id` / `X-User-Email` / `X-User-Role`
+         headers (anti-spoofing).
+      2. For non-public routes, validates the bearer JWT.
+      3. Injects trusted `X-User-*` headers before forwarding to the
+         downstream service (routed via Eureka).
+
+    Public paths (no JWT required): `/api/auth/**`, `/actuator/**`,
+    `GET /api/search/**`, `GET /api/products/**`.
+
+    This document is the aggregated public contract of everything reachable
+    through the gateway. Each downstream service also ships its own
+    `openapi.yaml` in its module directory.
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+
+servers:
+  - url: http://localhost:8080
+    description: API Gateway (single public entry point)
+
+tags:
+  - name: Authentication
+    description: Register and login (public). Routed to user-service.
+  - name: Users
+    description: User profile lookups. Routed to user-service.
+  - name: Products
+    description: Catalog browsing (public) and management (ADMIN). Routed to product-service.
+  - name: Cart
+    description: Per-user shopping cart. Routed to cart-service.
+  - name: Orders
+    description: Checkout and order history. Routed to order-service.
+  - name: Inventory
+    description: Stock levels. Routed to inventory-service.
+  - name: Search
+    description: Full-text product search (public). Routed to search-service.
+
+security:
+  - bearerAuth: []
+
+paths:
+  # ---- user-service ----
+  /api/auth/register:
+    post:
+      tags: [Authentication]
+      summary: Register a new CUSTOMER account and receive a JWT
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterRequest' }
+      responses:
+        '201':
+          description: Account created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '409':
+          description: Email already registered
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /api/auth/login:
+    post:
+      tags: [Authentication]
+      summary: Authenticate and receive a JWT
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200':
+          description: Authenticated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /api/users/me:
+    get:
+      tags: [Users]
+      summary: Return the current user's profile
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  # ---- product-service ----
+  /api/products:
+    get:
+      tags: [Products]
+      summary: List / filter / search products (public)
+      security: []
+      parameters:
+        - { name: category, in: query, schema: { type: string } }
+        - { name: brand,    in: query, schema: { type: string } }
+        - { name: search,   in: query, schema: { type: string } }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+        - $ref: '#/components/parameters/Sort'
+      responses:
+        '200':
+          description: A page of products
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageResponse'
+                  - type: object
+                    properties:
+                      content:
+                        type: array
+                        items: { $ref: '#/components/schemas/ProductResponse' }
+    post:
+      tags: [Products]
+      summary: Create a product (ADMIN only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProductRequest' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProductResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/products/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+    get:
+      tags: [Products]
+      summary: Get a product by id (public)
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProductResponse' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Products]
+      summary: Update a product (ADMIN only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProductRequest' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProductResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Products]
+      summary: Delete a product (ADMIN only)
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---- cart-service ----
+  /api/cart:
+    get:
+      tags: [Cart]
+      summary: Get the current user's cart
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CartResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    delete:
+      tags: [Cart]
+      summary: Empty the cart
+      responses:
+        '204': { description: Cleared }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /api/cart/items:
+    post:
+      tags: [Cart]
+      summary: Add a product to the cart
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AddToCartRequest' }
+      responses:
+        '200':
+          description: Updated cart
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CartResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/cart/items/{productId}:
+    parameters:
+      - { name: productId, in: path, required: true, schema: { type: integer, format: int64 } }
+    put:
+      tags: [Cart]
+      summary: "Set quantity of a cart item. `quantity: 0` removes it."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateCartItemRequest' }
+      responses:
+        '200':
+          description: Updated cart
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CartResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    delete:
+      tags: [Cart]
+      summary: Remove a product from the cart
+      responses:
+        '200':
+          description: Updated cart
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CartResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  # ---- order-service ----
+  /api/orders/checkout:
+    post:
+      tags: [Orders]
+      summary: Place an order from the current cart
+      responses:
+        '201':
+          description: Order created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderResponse' }
+        '400':
+          description: Cart is empty
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409':
+          description: Insufficient stock (compensating rollback applied)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /api/orders:
+    get:
+      tags: [Orders]
+      summary: List the current user's orders (newest first)
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+        - $ref: '#/components/parameters/Sort'
+      responses:
+        '200':
+          description: A page of orders
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageResponse'
+                  - type: object
+                    properties:
+                      content:
+                        type: array
+                        items: { $ref: '#/components/schemas/OrderResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /api/orders/{id}:
+    get:
+      tags: [Orders]
+      summary: Get one of the current user's orders by id
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        '200':
+          description: Order detail
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/orders/{id}/cancel:
+    post:
+      tags: [Orders]
+      summary: Cancel an order and restock its items
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        '200':
+          description: Cancelled
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderResponse' }
+        '400':
+          description: Order already cancelled
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---- inventory-service ----
+  /api/inventory/{productId}:
+    parameters:
+      - { name: productId, in: path, required: true, schema: { type: integer, format: int64 } }
+    get:
+      tags: [Inventory]
+      summary: Get current stock for a product
+      responses:
+        '200':
+          description: Stock
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StockResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Inventory]
+      summary: Set the absolute stock quantity (ADMIN only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateStockRequest' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StockResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  # ---- search-service ----
+  /api/search/products:
+    get:
+      tags: [Search]
+      summary: Search products with optional filters (public)
+      security: []
+      parameters:
+        - { name: q,        in: query, schema: { type: string } }
+        - { name: category, in: query, schema: { type: string } }
+        - { name: brand,    in: query, schema: { type: string } }
+        - { name: minPrice, in: query, schema: { type: number, format: double } }
+        - { name: maxPrice, in: query, schema: { type: number, format: double } }
+      responses:
+        '200':
+          description: Search results
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ProductSearchResult' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        JWT issued by `POST /api/auth/login` (or `/register`). Send as
+        `Authorization: Bearer <token>`. The gateway validates it once and
+        strips any client-supplied `X-User-*` headers before forwarding.
+
+  parameters:
+    Page:
+      name: page
+      in: query
+      required: false
+      schema: { type: integer, minimum: 0, default: 0 }
+    Size:
+      name: size
+      in: query
+      required: false
+      schema: { type: integer, minimum: 1, maximum: 200, default: 20 }
+    Sort:
+      name: sort
+      in: query
+      required: false
+      description: Sorting criteria as `property,(asc|desc)`. Repeat for multi-column sort.
+      schema:
+        type: array
+        items: { type: string }
+
+  responses:
+    Unauthorized:
+      description: Missing / invalid / expired JWT
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    Forbidden:
+      description: Caller lacks the required role (typically ADMIN)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    ValidationError:
+      description: Request body failed validation
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  schemas:
+    Role:
+      type: string
+      enum: [CUSTOMER, ADMIN]
+
+    OrderStatus:
+      type: string
+      enum: [PENDING, PLACED, CANCELLED]
+
+    ErrorResponse:
+      type: object
+      properties:
+        timestamp: { type: string, format: date-time }
+        status:    { type: integer }
+        error:     { type: string }
+        message:   { type: string }
+        path:      { type: string }
+        fieldErrors:
+          type: object
+          nullable: true
+          additionalProperties: { type: string }
+
+    PageResponse:
+      type: object
+      properties:
+        content:
+          type: array
+          items: {}
+        page:          { type: integer }
+        size:          { type: integer }
+        totalElements: { type: integer, format: int64 }
+        totalPages:    { type: integer }
+        last:          { type: boolean }
+
+    RegisterRequest:
+      type: object
+      required: [email, password, name]
+      properties:
+        email:    { type: string, format: email }
+        password: { type: string, format: password, minLength: 8, maxLength: 100 }
+        name:     { type: string, maxLength: 100 }
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:    { type: string, format: email }
+        password: { type: string, format: password }
+
+    AuthResponse:
+      type: object
+      properties:
+        accessToken: { type: string }
+        tokenType:   { type: string, example: Bearer }
+        expiresInMs: { type: integer, format: int64 }
+        email:       { type: string, format: email }
+        name:        { type: string }
+        role:        { $ref: '#/components/schemas/Role' }
+
+    UserResponse:
+      type: object
+      properties:
+        id:        { type: integer, format: int64 }
+        email:     { type: string, format: email }
+        name:      { type: string }
+        role:      { $ref: '#/components/schemas/Role' }
+        createdAt: { type: string, format: date-time }
+
+    ProductRequest:
+      type: object
+      required: [name, category, brand, price, initialStock]
+      properties:
+        name:         { type: string, maxLength: 150 }
+        description:  { type: string, maxLength: 2000, nullable: true }
+        category:     { type: string }
+        brand:        { type: string }
+        price:        { type: number, format: double, exclusiveMinimum: 0 }
+        initialStock: { type: integer, minimum: 0, description: Required on both create AND update. }
+
+    ProductResponse:
+      type: object
+      properties:
+        id:             { type: integer, format: int64 }
+        name:           { type: string }
+        description:    { type: string, nullable: true }
+        category:       { type: string }
+        brand:          { type: string }
+        price:          { type: number, format: double }
+        availableStock: { type: integer }
+        inStock:        { type: boolean }
+        createdAt:      { type: string, format: date-time }
+        updatedAt:      { type: string, format: date-time }
+
+    AddToCartRequest:
+      type: object
+      required: [productId, quantity]
+      properties:
+        productId: { type: integer, format: int64 }
+        quantity:  { type: integer, minimum: 1 }
+
+    UpdateCartItemRequest:
+      type: object
+      required: [quantity]
+      properties:
+        quantity: { type: integer, minimum: 0 }
+
+    CartItemResponse:
+      type: object
+      properties:
+        productId:      { type: integer, format: int64 }
+        name:           { type: string }
+        unitPrice:      { type: number, format: double }
+        quantity:       { type: integer }
+        lineTotal:      { type: number, format: double }
+        availableStock: { type: integer }
+
+    CartResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/CartItemResponse' }
+        totalItems: { type: integer }
+        subtotal:   { type: number, format: double }
+
+    OrderItemResponse:
+      type: object
+      properties:
+        productId:   { type: integer, format: int64 }
+        productName: { type: string }
+        unitPrice:   { type: number, format: double }
+        quantity:    { type: integer }
+        lineTotal:   { type: number, format: double }
+
+    OrderResponse:
+      type: object
+      properties:
+        id:          { type: integer, format: int64 }
+        status:      { $ref: '#/components/schemas/OrderStatus' }
+        totalAmount: { type: number, format: double }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/OrderItemResponse' }
+        createdAt:   { type: string, format: date-time }
+
+    UpdateStockRequest:
+      type: object
+      required: [quantity]
+      properties:
+        quantity: { type: integer, minimum: 0 }
+
+    StockResponse:
+      type: object
+      properties:
+        productId: { type: integer, format: int64 }
+        quantity:  { type: integer }
+        inStock:   { type: boolean }
+
+    ProductSearchResult:
+      type: object
+      properties:
+        id:          { type: integer, format: int64 }
+        name:        { type: string }
+        description: { type: string, nullable: true }
+        category:    { type: string }
+        brand:       { type: string }
+        price:       { type: number, format: double }

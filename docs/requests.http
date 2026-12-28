@@ -1,0 +1,52 @@
+### E-Commerce API — quick requests
+### Use with the VS Code "REST Client" extension, or copy the curl equivalents.
+@base = http://localhost:8080
+
+### Login as admin
+# @name login
+POST {{base}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "admin@ecommerce.local", "password": "Admin@12345" }
+
+### Register a customer
+# @name register
+POST {{base}}/api/auth/register
+Content-Type: application/json
+
+{ "email": "jane@example.com", "password": "Passw0rd!", "name": "Jane" }
+
+### Browse products (public)
+GET {{base}}/api/products?size=5
+
+### Search products
+GET {{base}}/api/products?search=iphone
+
+### Filter by category
+GET {{base}}/api/products?category=Phones
+
+### Create a product (admin) — paste the admin token
+POST {{base}}/api/products
+Authorization: Bearer {{login.response.body.accessToken}}
+Content-Type: application/json
+
+{ "name": "Kindle", "description": "e-reader", "category": "Tablets", "brand": "Amazon", "price": 129.99, "initialStock": 12 }
+
+### Add to cart (customer)
+POST {{base}}/api/cart/items
+Authorization: Bearer {{register.response.body.accessToken}}
+Content-Type: application/json
+
+{ "productId": 1, "quantity": 2 }
+
+### View cart
+GET {{base}}/api/cart
+Authorization: Bearer {{register.response.body.accessToken}}
+
+### Checkout
+POST {{base}}/api/orders/checkout
+Authorization: Bearer {{register.response.body.accessToken}}
+
+### Order history
+GET {{base}}/api/orders
+Authorization: Bearer {{register.response.body.accessToken}}

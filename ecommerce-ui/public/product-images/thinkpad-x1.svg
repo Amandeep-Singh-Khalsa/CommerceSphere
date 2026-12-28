@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" role="img" aria-labelledby="title desc">
+  <title id="title">ThinkPad X1 product image</title>
+  <desc id="desc">Stylized black business laptop with red accent.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0" stop-color="#f4f4f1"/>
+      <stop offset="1" stop-color="#d8dedc"/>
+    </linearGradient>
+    <linearGradient id="screen" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0" stop-color="#121519"/>
+      <stop offset="1" stop-color="#333b44"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="900" fill="url(#bg)"/>
+  <rect x="245" y="178" width="710" height="430" rx="34" fill="#17191d"/>
+  <rect x="286" y="216" width="628" height="330" rx="12" fill="url(#screen)"/>
+  <circle cx="878" cy="514" r="9" fill="#e63946"/>
+  <path d="M182 626h836l62 78c12 16 1 38-19 38H139c-20 0-31-22-19-38z" fill="#22252a"/>
+  <path d="M464 648h272l35 38H429z" fill="#111317"/>
+  <circle cx="710" cy="666" r="9" fill="#e63946"/>
+</svg>

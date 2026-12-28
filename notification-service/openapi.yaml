@@ -1,0 +1,78 @@
+openapi: 3.0.3
+info:
+  title: notification-service API
+  version: 0.0.1-SNAPSHOT
+  description: |
+    Event-driven notification service. **Has no customer-facing HTTP API.**
+    It consumes the Kafka `order-events` topic (produced by order-service on
+    checkout / cancel) and dispatches notifications.
+
+    The only HTTP surface is Spring Boot Actuator, exposed for health checks
+    and Prometheus scraping. This document exists so tooling that expects an
+    OpenAPI spec per service still gets one.
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+
+servers:
+  - url: http://localhost:8086
+    description: notification-service direct (Actuator only)
+
+tags:
+  - name: Actuator
+    description: Spring Boot Actuator endpoints (health, metrics). Not routed by the gateway.
+
+paths:
+  /actuator/health:
+    get:
+      tags: [Actuator]
+      summary: Liveness / readiness probe
+      responses:
+        '200':
+          description: Service is UP
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+        '503':
+          description: Service is DOWN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+
+  /actuator/prometheus:
+    get:
+      tags: [Actuator]
+      summary: Prometheus scrape endpoint
+      responses:
+        '200':
+          description: Prometheus text-format metrics
+          content:
+            text/plain:
+              schema: { type: string }
+
+components:
+  schemas:
+    HealthResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [UP, DOWN, OUT_OF_SERVICE, UNKNOWN]
+          example: UP
+        components:
+          type: object
+          additionalProperties: true
+
+x-async-events:
+  description: |
+    notification-service consumes (does not produce) the following Kafka
+    topic. See `platform-common` `com.ecommerce.common.event` for the wire
+    format.
+  topics:
+    - name: order-events
+      role: consumer
+      producer: order-service
+      keyedBy: orderId
+      events: [ORDER_PLACED, ORDER_CANCELLED]

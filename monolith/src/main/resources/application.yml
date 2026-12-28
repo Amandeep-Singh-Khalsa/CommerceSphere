@@ -1,0 +1,64 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: ecommerce-monolith
+
+  datasource:
+    url: jdbc:postgresql://localhost:5432/ecommerce
+    username: ecommerce
+    password: ecommerce
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+        jdbc:
+          time_zone: UTC
+
+  jackson:
+    default-property-inclusion: non_null
+    serialization:
+      write-dates-as-timestamps: false
+
+# Application-specific settings
+app:
+  security:
+    jwt:
+      # 512-bit secret (Base64-agnostic raw string, >= 32 bytes required for HS256)
+      secret: "change-me-in-prod-3f8a1c9d4b7e2f60a5c8d1e4f7b0a3c6d9e2f5a8b1c4d7e0f3a6b9c2d5e8f1a4"
+      # access token validity in milliseconds (1 hour)
+      expiration-ms: 3600000
+      issuer: ecommerce-monolith
+
+  seed:
+    enabled: true
+    admin-email: admin@ecommerce.local
+    admin-password: Admin@12345
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+  api-docs:
+    path: /v3/api-docs
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: when_authorized
+
+logging:
+  level:
+    org.springframework.security: INFO
+    com.ecommerce: DEBUG
