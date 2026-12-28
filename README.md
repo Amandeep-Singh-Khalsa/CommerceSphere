@@ -33,7 +33,6 @@
 - [Testing](#testing)
 - [Roadmap](#roadmap)
 - [Design highlights](#design-highlights)
-- [License](#license)
 
 ---
 
@@ -367,6 +366,3 @@ Unit tests (JWT, inventory, checkout logic via Mockito) plus integration tests
 
 ---
 
-## License
-
-Released under the MIT License. See [`LICENSE`](LICENSE) for details.
